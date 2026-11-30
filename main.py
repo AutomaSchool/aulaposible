@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 
 from schemas import EstrategiaCrear
 
@@ -24,3 +24,14 @@ def crear_estrategia(estrategia: EstrategiaCrear):
     nueva["id"] = len(estrategias) + 1
     estrategias.append(nueva)
     return nueva
+
+@app.get("/estrategias")
+def listar_estrategias(barrera: str | None = Query(default=None, max_length=120)):
+    if barrera is None:
+        return estrategias
+
+    encontradas = []
+    for estrategia in estrategias:
+        if barrera.lower() in estrategia["barrera"].lower():
+            encontradas.append(estrategia)
+    return encontradas

@@ -1,0 +1,3 @@
+# Herramientas de desarrollo: no van en la app publicada
+-r requirements.txt
+pip-audit==2.10.1

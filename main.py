@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, Query
 
-from schemas import EstrategiaCrear
+from schemas import EstrategiaCrear, EstrategiaRespuesta
 
 app = FastAPI(
     title="AULAPOSIBLE",
@@ -18,7 +18,7 @@ def inicio():
     return {"estado": "ok", "mensaje": "AULAPOSIBLE está funcionando"}
 
 
-@app.post("/estrategias", status_code=201, tags=["Estrategias"])
+@app.post("/estrategias", status_code=201, tags=["Estrategias"], response_model=EstrategiaRespuesta)
 def crear_estrategia(estrategia: EstrategiaCrear):
     titulo_nuevo = estrategia.titulo.strip().lower()
     for existente in estrategias:
@@ -34,7 +34,7 @@ def crear_estrategia(estrategia: EstrategiaCrear):
     return nueva
 
 
-@app.get("/estrategias", tags=["Estrategias"])
+@app.get("/estrategias", tags=["Estrategias"], response_model=list[EstrategiaRespuesta])
 def listar_estrategias(barrera: str | None = Query(default=None, max_length=120)):
     if barrera is None:
         return estrategias

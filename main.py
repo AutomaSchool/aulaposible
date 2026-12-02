@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 
 from schemas import EstrategiaCrear
 
@@ -13,19 +13,28 @@ app = FastAPI(
 estrategias = []
 
 
-@app.get("/")
+@app.get("/", tags=["General"])
 def inicio():
     return {"estado": "ok", "mensaje": "AULAPOSIBLE está funcionando"}
 
 
-@app.post("/estrategias", status_code=201)
+@app.post("/estrategias", status_code=201, tags=["Estrategias"])
 def crear_estrategia(estrategia: EstrategiaCrear):
+    titulo_nuevo = estrategia.titulo.strip().lower()
+    for existente in estrategias:
+        if existente["titulo"].strip().lower() == titulo_nuevo:
+            raise HTTPException(
+                status_code=409,
+                detail="Ya existe una estrategia con ese título",
+            )
+
     nueva = estrategia.model_dump()
     nueva["id"] = len(estrategias) + 1
     estrategias.append(nueva)
     return nueva
 
-@app.get("/estrategias")
+
+@app.get("/estrategias", tags=["Estrategias"])
 def listar_estrategias(barrera: str | None = Query(default=None, max_length=120)):
     if barrera is None:
         return estrategias

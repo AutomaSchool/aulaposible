@@ -1,19 +1,81 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Principio = Literal["Compromiso", "Representación", "Acción y expresión"]
 
 Paso = Annotated[str, Field(min_length=3, max_length=300)]
 
+Estado = Literal["pendiente", "publicado"]
+
+Fuente = Annotated[str, Field(min_length=5, max_length=300)]
+
+Grupo = Literal[
+    "En el aula",
+    "Actitudes y creencias",
+    "Acceso y comunicación",
+    "Convivencia y entorno",
+    "Grupos con más desventaja",
+    "Carencias",
+    "Escuela y sistema",
+]
+
+PalabraClave = Annotated[str, Field(min_length=2, max_length=40)]
+
+
+class BarreraCrear(BaseModel):
+    nombre: str = Field(min_length=3, max_length=120)
+    grupo: Grupo
+    descripcion: str = Field(min_length=10, max_length=300)
+    palabras_clave: list[PalabraClave] = Field(max_length=15)
+
+
+class BarreraRespuesta(BarreraCrear):
+    id: int
+
 
 class EstrategiaCrear(BaseModel):
     titulo: str = Field(min_length=5, max_length=120)
-    barrera: str = Field(min_length=3, max_length=120)
+    barreras: list[int] = Field(min_length=1, max_length=5)
     principio: Principio
     pasos: list[Paso] = Field(min_length=1, max_length=10)
+    necesita_recursos: bool
+    fundamento: str = Field(min_length=10, max_length=1000)
+    fuentes: list[Fuente] = Field(min_length=1, max_length=10)
+    autora: str = Field(min_length=2, max_length=80)
 
 
 class EstrategiaRespuesta(EstrategiaCrear):
     id: int
+    estado: Estado
 
+class PropuestaCrear(BaseModel):
+    estrategia: EstrategiaCrear
+    email: str = Field(
+        min_length=6,
+        max_length=254,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+    )
+    historia: str = Field(min_length=10, max_length=1000)
+    acepta_condiciones: bool
+    version_condiciones: str = Field(min_length=1, max_length=10)
+
+    @field_validator("historia")
+    @classmethod
+    def historia_hasta_100_palabras(cls, valor: str) -> str:
+        if len(valor.split()) > 100:
+            raise ValueError("La historia puede tener hasta 100 palabras.")
+        return valor
+
+    @field_validator("acepta_condiciones")
+    @classmethod
+    def debe_aceptar_condiciones(cls, valor: bool) -> bool:
+        if not valor:
+            raise ValueError("Hay que aceptar las Condiciones de aporte.")
+        return valor
+
+class PropuestaRespuesta(PropuestaCrear):
+    id: int
+    estado: Estado
+    fecha: datetime

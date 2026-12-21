@@ -23,14 +23,14 @@ Grupo = Literal[
 
 PalabraClave = Annotated[str, Field(min_length=2, max_length=40)]
 
-
 class BarreraCrear(BaseModel):
     nombre: str = Field(min_length=3, max_length=120)
     grupo: Grupo
+    grupo_ver_tambien: Grupo | None = None
     descripcion: str = Field(min_length=10, max_length=300)
     palabras_clave: list[PalabraClave] = Field(max_length=15)
 
-
+    
 class BarreraRespuesta(BarreraCrear):
     id: int
 

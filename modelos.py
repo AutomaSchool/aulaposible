@@ -44,6 +44,7 @@ class Barrera(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nombre: Mapped[str] = mapped_column(String(120), unique=True)
     grupo: Mapped[str] = mapped_column(String(30))
+    grupo_ver_tambien: Mapped[str | None] = mapped_column(String(30))
     descripcion: Mapped[str] = mapped_column(String(300))
 
     estrategias: Mapped[list["Estrategia"]] = relationship(
@@ -99,13 +100,12 @@ class Estrategia(Base):
         back_populates="estrategia",
         cascade="all, delete-orphan",
         order_by="Paso.orden",
-        )
-
+    )
     fuentes: Mapped[list["Fuente"]] = relationship(
         back_populates="estrategia",
         cascade="all, delete-orphan",
     )
-    
+
 
 class Paso(Base):
     __tablename__ = "pasos"
@@ -121,6 +121,7 @@ class Paso(Base):
 
     estrategia: Mapped["Estrategia"] = relationship(back_populates="pasos")
 
+
 class Fuente(Base):
     __tablename__ = "fuentes"
 
@@ -133,6 +134,7 @@ class Fuente(Base):
 
     estrategia: Mapped["Estrategia"] = relationship(back_populates="fuentes")
 
+
 class Propuesta(Base):
     __tablename__ = "propuestas"
 
@@ -141,7 +143,7 @@ class Propuesta(Base):
         ForeignKey("estrategias.id", ondelete="CASCADE"),
         unique=True,
     )
-    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(254))
     historia: Mapped[str] = mapped_column(String(1000))
     acepta_condiciones: Mapped[bool] = mapped_column()
     version_condiciones: Mapped[str] = mapped_column(String(10))
@@ -149,6 +151,9 @@ class Propuesta(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
     )
+
+    estrategia: Mapped["Estrategia"] = relationship()
+
 
 class Contacto(Base):
     __tablename__ = "contactos"
@@ -166,5 +171,3 @@ class Contacto(Base):
         unique=True,
         default=lambda: secrets.token_urlsafe(32),
     )
-
-    estrategia: Mapped["Estrategia"] = relationship()

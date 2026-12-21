@@ -89,3 +89,9 @@ class GrupoDeBarreras(BaseModel):
     grupo: Grupo
     barreras: list[BarreraRespuesta]
     ver_tambien: list[BarreraResumen]
+
+class EstrategiaResumen(BaseModel):
+    id: int
+    titulo: str
+    principio: Principio
+    necesita_recursos: bool

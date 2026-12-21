@@ -1,6 +1,18 @@
-from fastapi import FastAPI, HTTPException, Query
+import logging
+from typing import Annotated, get_args
 
-from schemas import EstrategiaCrear, EstrategiaRespuesta
+from fastapi import Depends, FastAPI
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from conexion import obtener_sesion
+from modelos import Barrera
+from schemas import Grupo, GrupoDeBarreras
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("aulaposible")
+
+SesionDB = Annotated[Session, Depends(obtener_sesion)]
 
 app = FastAPI(
     title="AULAPOSIBLE",
@@ -8,9 +20,16 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# Lista temporal: se borra cada vez que se reinicia la app.
-# Más adelante la reemplazamos por la base de datos.
-estrategias = []
+
+def barrera_a_dict(barrera: Barrera) -> dict:
+    return {
+        "id": barrera.id,
+        "nombre": barrera.nombre,
+        "grupo": barrera.grupo,
+        "grupo_ver_tambien": barrera.grupo_ver_tambien,
+        "descripcion": barrera.descripcion,
+        "palabras_clave": [palabra.texto for palabra in barrera.palabras_clave],
+    }
 
 
 @app.get("/", tags=["General"])
@@ -18,29 +37,32 @@ def inicio():
     return {"estado": "ok", "mensaje": "AULAPOSIBLE está funcionando"}
 
 
-@app.post("/estrategias", status_code=201, tags=["Estrategias"], response_model=EstrategiaRespuesta)
-def crear_estrategia(estrategia: EstrategiaCrear):
-    titulo_nuevo = estrategia.titulo.strip().lower()
-    for existente in estrategias:
-        if existente["titulo"].strip().lower() == titulo_nuevo:
-            raise HTTPException(
-                status_code=409,
-                detail="Ya existe una estrategia con ese título",
-            )
+@app.get("/barreras", tags=["Barreras"], response_model=list[GrupoDeBarreras])
+def listar_barreras(sesion: SesionDB):
+    consulta = (
+        select(Barrera)
+        .options(selectinload(Barrera.palabras_clave))
+        .order_by(Barrera.nombre)
+    )
+    barreras = sesion.scalars(consulta).all()
 
-    nueva = estrategia.model_dump()
-    nueva["id"] = len(estrategias) + 1
-    estrategias.append(nueva)
-    return nueva
+    grupos = []
+    for grupo in get_args(Grupo):
+        grupos.append(
+            {
+                "grupo": grupo,
+                "barreras": [
+                    barrera_a_dict(barrera)
+                    for barrera in barreras
+                    if barrera.grupo == grupo
+                ],
+                "ver_tambien": [
+                    {"id": barrera.id, "nombre": barrera.nombre}
+                    for barrera in barreras
+                    if barrera.grupo_ver_tambien == grupo
+                ],
+            }
+        )
 
-
-@app.get("/estrategias", tags=["Estrategias"], response_model=list[EstrategiaRespuesta])
-def listar_estrategias(barrera: str | None = Query(default=None, max_length=120)):
-    if barrera is None:
-        return estrategias
-
-    encontradas = []
-    for estrategia in estrategias:
-        if barrera.lower() in estrategia["barrera"].lower():
-            encontradas.append(estrategia)
-    return encontradas
+    logger.info("Se pidieron las barreras: %s en total", len(barreras))
+    return grupos

@@ -30,7 +30,7 @@ class BarreraCrear(BaseModel):
     descripcion: str = Field(min_length=10, max_length=300)
     palabras_clave: list[PalabraClave] = Field(max_length=15)
 
-    
+
 class BarreraRespuesta(BarreraCrear):
     id: int
 
@@ -79,3 +79,13 @@ class PropuestaRespuesta(PropuestaCrear):
     id: int
     estado: Estado
     fecha: datetime
+
+class BarreraResumen(BaseModel):
+    id: int
+    nombre: str
+
+
+class GrupoDeBarreras(BaseModel):
+    grupo: Grupo
+    barreras: list[BarreraRespuesta]
+    ver_tambien: list[BarreraResumen]

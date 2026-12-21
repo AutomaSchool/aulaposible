@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime
 
 from sqlalchemy import (
@@ -119,6 +120,7 @@ class Paso(Base):
     texto: Mapped[str] = mapped_column(String(300))
 
     estrategia: Mapped["Estrategia"] = relationship(back_populates="pasos")
+
 class Fuente(Base):
     __tablename__ = "fuentes"
 
@@ -139,13 +141,30 @@ class Propuesta(Base):
         ForeignKey("estrategias.id", ondelete="CASCADE"),
         unique=True,
     )
-    email: Mapped[str] = mapped_column(String(254))
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     historia: Mapped[str] = mapped_column(String(1000))
     acepta_condiciones: Mapped[bool] = mapped_column()
     version_condiciones: Mapped[str] = mapped_column(String(10))
     fecha: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
+    )
+
+class Contacto(Base):
+    __tablename__ = "contactos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(80))
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    version_texto: Mapped[str] = mapped_column(String(10))
+    fecha: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+    token_baja: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        default=lambda: secrets.token_urlsafe(32),
     )
 
     estrategia: Mapped["Estrategia"] = relationship()

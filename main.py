@@ -8,13 +8,27 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from conexion import obtener_sesion
-from modelos import Barrera, Estrategia
-from schemas import EstrategiaFicha, EstrategiaResumen, Grupo, GrupoDeBarreras
+from modelos import Barrera, Contacto, Estrategia, Fuente, Paso, Propuesta
+from schemas import (
+    EstrategiaFicha,
+    EstrategiaResumen,
+    Grupo,
+    GrupoDeBarreras,
+    PropuestaCrear,
+    PropuestaRespuesta,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aulaposible")
 
 SesionDB = Annotated[Session, Depends(obtener_sesion)]
+
+VERSION_CONDICIONES = "1.0"
+VERSION_TEXTO_CONTACTO = "1.0"
+MENSAJE_GRACIAS = (
+    "¡Gracias por compartir tu estrategia! "
+    "La vamos a revisar antes de publicarla."
+)
 
 app = FastAPI(
     title="AULAPOSIBLE",
@@ -190,3 +204,77 @@ def buscar_estrategias(
         }
         for _, estrategia in resultados
     ]
+
+
+@app.post(
+    "/propuestas",
+    tags=["Propuestas"],
+    response_model=PropuestaRespuesta,
+    status_code=201,
+)
+def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
+    if propuesta.sitio_web:
+        logger.info("Propuesta descartada por el campo trampa")
+        return {"mensaje": MENSAJE_GRACIAS}
+
+    datos = propuesta.estrategia
+    ids_pedidos = set(datos.barreras)
+    barreras = sesion.scalars(
+        select(Barrera).where(Barrera.id.in_(ids_pedidos))
+    ).all()
+    if len(barreras) != len(ids_pedidos):
+        raise HTTPException(
+            status_code=400, detail="Alguna de las barreras elegidas no existe"
+        )
+
+    titulo_repetido = sesion.scalar(
+        select(Estrategia.id).where(Estrategia.titulo == datos.titulo)
+    )
+    if titulo_repetido is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Ya hay una estrategia con ese título. Probá con otro.",
+        )
+
+    estrategia = Estrategia(
+        titulo=datos.titulo,
+        principio=datos.principio,
+        necesita_recursos=datos.necesita_recursos,
+        fundamento=datos.fundamento,
+        autora=datos.autora,
+        estado="pendiente",
+        barreras=list(barreras),
+        pasos=[
+            Paso(orden=numero, texto=texto)
+            for numero, texto in enumerate(datos.pasos, start=1)
+        ],
+        fuentes=[Fuente(texto=texto) for texto in datos.fuentes],
+    )
+    sesion.add(estrategia)
+
+    email = propuesta.email.lower()
+    sesion.add(
+        Propuesta(
+            estrategia=estrategia,
+            email=email,
+            historia=propuesta.historia,
+            acepta_condiciones=True,
+            version_condiciones=VERSION_CONDICIONES,
+        )
+    )
+
+    if propuesta.quiere_contacto:
+        ya_esta = sesion.scalar(select(Contacto.id).where(Contacto.email == email))
+        if ya_esta is None:
+            sesion.add(
+                Contacto(
+                    nombre=datos.autora,
+                    email=email,
+                    version_texto=VERSION_TEXTO_CONTACTO,
+                )
+            )
+
+    sesion.commit()
+    logger.info("Propuesta recibida: estrategia %s, pendiente", estrategia.id)
+    return {"mensaje": MENSAJE_GRACIAS}
+

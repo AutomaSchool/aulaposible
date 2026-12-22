@@ -1,7 +1,6 @@
-from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Principio = Literal["Compromiso", "Representación", "Acción y expresión"]
 
@@ -23,6 +22,7 @@ Grupo = Literal[
 
 PalabraClave = Annotated[str, Field(min_length=2, max_length=40)]
 
+
 class BarreraCrear(BaseModel):
     nombre: str = Field(min_length=3, max_length=120)
     grupo: Grupo
@@ -36,6 +36,8 @@ class BarreraRespuesta(BarreraCrear):
 
 
 class EstrategiaCrear(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     titulo: str = Field(min_length=5, max_length=120)
     barreras: list[int] = Field(min_length=1, max_length=5)
     principio: Principio
@@ -50,7 +52,10 @@ class EstrategiaRespuesta(EstrategiaCrear):
     id: int
     estado: Estado
 
+
 class PropuestaCrear(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     estrategia: EstrategiaCrear
     email: str = Field(
         min_length=6,
@@ -59,7 +64,8 @@ class PropuestaCrear(BaseModel):
     )
     historia: str = Field(min_length=10, max_length=1000)
     acepta_condiciones: bool
-    version_condiciones: str = Field(min_length=1, max_length=10)
+    quiere_contacto: bool = False
+    sitio_web: str = Field(default="", max_length=200)
 
     @field_validator("historia")
     @classmethod
@@ -75,10 +81,10 @@ class PropuestaCrear(BaseModel):
             raise ValueError("Hay que aceptar las Condiciones de aporte.")
         return valor
 
-class PropuestaRespuesta(PropuestaCrear):
-    id: int
-    estado: Estado
-    fecha: datetime
+
+class PropuestaRespuesta(BaseModel):
+    mensaje: str
+
 
 class BarreraResumen(BaseModel):
     id: int
@@ -90,11 +96,13 @@ class GrupoDeBarreras(BaseModel):
     barreras: list[BarreraRespuesta]
     ver_tambien: list[BarreraResumen]
 
+
 class EstrategiaResumen(BaseModel):
     id: int
     titulo: str
     principio: Principio
     necesita_recursos: bool
+
 
 class EstrategiaFicha(BaseModel):
     id: int

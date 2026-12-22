@@ -9,13 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from conexion import obtener_sesion
 from modelos import Barrera, Estrategia
-from schemas import (
-    BarreraResumen,
-    EstrategiaFicha,
-    EstrategiaResumen,
-    Grupo,
-    GrupoDeBarreras,
-)
+from schemas import EstrategiaFicha, EstrategiaResumen, Grupo, GrupoDeBarreras
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aulaposible")
@@ -154,8 +148,8 @@ def coincide(buscada: str, textos: list[str]) -> bool:
     return bool(get_close_matches(buscada, palabras, n=1, cutoff=0.8))
 
 
-@app.get("/buscar", tags=["Búsqueda"], response_model=list[BarreraResumen])
-def buscar_barreras(
+@app.get("/buscar", tags=["Búsqueda"], response_model=list[EstrategiaResumen])
+def buscar_estrategias(
     sesion: SesionDB,
     palabra: Annotated[str, Query(max_length=50)] = "",
 ):
@@ -166,19 +160,33 @@ def buscar_barreras(
             detail="Escribí al menos una palabra de 3 letras o más para buscar",
         )
 
-    barreras = sesion.scalars(
-        select(Barrera).options(selectinload(Barrera.palabras_clave))
-    ).all()
+    consulta = (
+        select(Estrategia)
+        .where(Estrategia.estado == "publicado")
+        .options(
+            selectinload(Estrategia.barreras).selectinload(Barrera.palabras_clave)
+        )
+    )
+    estrategias = sesion.scalars(consulta).all()
 
     resultados = []
-    for barrera in barreras:
-        textos = [normalizar(barrera.nombre)] + [
-            normalizar(clave.texto) for clave in barrera.palabras_clave
-        ]
+    for estrategia in estrategias:
+        textos = [normalizar(estrategia.titulo)]
+        for barrera in estrategia.barreras:
+            textos.append(normalizar(barrera.nombre))
+            textos += [normalizar(clave.texto) for clave in barrera.palabras_clave]
         aciertos = sum(1 for buscada in buscadas if coincide(buscada, textos))
         if aciertos:
-            resultados.append((aciertos, barrera))
+            resultados.append((aciertos, estrategia))
 
-    resultados.sort(key=lambda par: (-par[0], par[1].nombre))
+    resultados.sort(key=lambda par: (-par[0], par[1].titulo))
     logger.info("Búsqueda realizada: %s resultados", len(resultados))
-    return [{"id": b.id, "nombre": b.nombre} for _, b in resultados]
+    return [
+        {
+            "id": estrategia.id,
+            "titulo": estrategia.titulo,
+            "principio": estrategia.principio,
+            "necesita_recursos": estrategia.necesita_recursos,
+        }
+        for _, estrategia in resultados
+    ]

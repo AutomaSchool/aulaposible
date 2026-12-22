@@ -95,3 +95,14 @@ class EstrategiaResumen(BaseModel):
     titulo: str
     principio: Principio
     necesita_recursos: bool
+
+class EstrategiaFicha(BaseModel):
+    id: int
+    titulo: str
+    barreras: list[BarreraResumen]
+    principio: Principio
+    pasos: list[str]
+    necesita_recursos: bool
+    fundamento: str
+    fuentes: list[str]
+    autora: str

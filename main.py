@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from conexion import obtener_sesion
 from modelos import Barrera, Estrategia
-from schemas import EstrategiaResumen, Grupo, GrupoDeBarreras
+from schemas import EstrategiaFicha, EstrategiaResumen, Grupo, GrupoDeBarreras
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aulaposible")
@@ -100,3 +100,30 @@ def listar_estrategias_de_barrera(barrera_id: int, sesion: SesionDB):
         }
         for estrategia in estrategias
     ]
+
+
+@app.get(
+    "/estrategias/{estrategia_id}",
+    tags=["Estrategias"],
+    response_model=EstrategiaFicha,
+)
+def ver_ficha(estrategia_id: int, sesion: SesionDB):
+    estrategia = sesion.get(Estrategia, estrategia_id)
+    if estrategia is None or estrategia.estado != "publicado":
+        raise HTTPException(status_code=404, detail="No existe esa estrategia")
+
+    logger.info("Se pidió la ficha de la estrategia %s", estrategia_id)
+    return {
+        "id": estrategia.id,
+        "titulo": estrategia.titulo,
+        "barreras": [
+            {"id": barrera.id, "nombre": barrera.nombre}
+            for barrera in estrategia.barreras
+        ],
+        "principio": estrategia.principio,
+        "pasos": [paso.texto for paso in estrategia.pasos],
+        "necesita_recursos": estrategia.necesita_recursos,
+        "fundamento": estrategia.fundamento,
+        "fuentes": [fuente.texto for fuente in estrategia.fuentes],
+        "autora": estrategia.autora,
+    }

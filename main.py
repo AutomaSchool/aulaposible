@@ -1,13 +1,21 @@
 import logging
+import unicodedata
+from difflib import get_close_matches
 from typing import Annotated, get_args
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from conexion import obtener_sesion
 from modelos import Barrera, Estrategia
-from schemas import EstrategiaFicha, EstrategiaResumen, Grupo, GrupoDeBarreras
+from schemas import (
+    BarreraResumen,
+    EstrategiaFicha,
+    EstrategiaResumen,
+    Grupo,
+    GrupoDeBarreras,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aulaposible")
@@ -127,3 +135,50 @@ def ver_ficha(estrategia_id: int, sesion: SesionDB):
         "fuentes": [fuente.texto for fuente in estrategia.fuentes],
         "autora": estrategia.autora,
     }
+
+
+def normalizar(texto: str) -> str:
+    """Saca tildes y mayúsculas: «Lectúra» queda «lectura»."""
+    separado = unicodedata.normalize("NFD", texto)
+    sin_tildes = "".join(
+        letra for letra in separado if unicodedata.category(letra) != "Mn"
+    )
+    return sin_tildes.lower().strip()
+
+
+def coincide(buscada: str, textos: list[str]) -> bool:
+    """Igual, contenida o parecida (tolera errores de ortografía)."""
+    if any(buscada in texto for texto in textos):
+        return True
+    palabras = [palabra for texto in textos for palabra in texto.split()]
+    return bool(get_close_matches(buscada, palabras, n=1, cutoff=0.8))
+
+
+@app.get("/buscar", tags=["Búsqueda"], response_model=list[BarreraResumen])
+def buscar_barreras(
+    sesion: SesionDB,
+    palabra: Annotated[str, Query(max_length=50)] = "",
+):
+    buscadas = [p for p in normalizar(palabra).split() if len(p) >= 3]
+    if not buscadas:
+        raise HTTPException(
+            status_code=400,
+            detail="Escribí al menos una palabra de 3 letras o más para buscar",
+        )
+
+    barreras = sesion.scalars(
+        select(Barrera).options(selectinload(Barrera.palabras_clave))
+    ).all()
+
+    resultados = []
+    for barrera in barreras:
+        textos = [normalizar(barrera.nombre)] + [
+            normalizar(clave.texto) for clave in barrera.palabras_clave
+        ]
+        aciertos = sum(1 for buscada in buscadas if coincide(buscada, textos))
+        if aciertos:
+            resultados.append((aciertos, barrera))
+
+    resultados.sort(key=lambda par: (-par[0], par[1].nombre))
+    logger.info("Búsqueda realizada: %s resultados", len(resultados))
+    return [{"id": b.id, "nombre": b.nombre} for _, b in resultados]

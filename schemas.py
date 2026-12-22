@@ -136,3 +136,15 @@ class PropuestaPendiente(BaseModel):
     historia: str
     version_condiciones: str
     estrategia: EstrategiaRespuesta
+
+
+class ContactoAdmin(BaseModel):
+    """Solo para la administradora: la lista de contactos."""
+
+    id: int
+    nombre: str
+    email: str
+    fecha: datetime
+    version_texto: str
+
+

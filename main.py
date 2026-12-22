@@ -1,10 +1,12 @@
+import html
 import logging
 import unicodedata
 from datetime import UTC, datetime, timedelta
 from difflib import get_close_matches
 from typing import Annotated, get_args
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Path, Query
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -20,6 +22,7 @@ from modelos import (
     Propuesta,
 )
 from schemas import (
+    ContactoAdmin,
     EstrategiaCrear,
     EstrategiaFicha,
     EstrategiaResumen,
@@ -63,6 +66,11 @@ INTENTOS_PERMITIDOS = 5
 MINUTOS_DE_BLOQUEO = 15
 limite_login = LimiteDeIntentos(
     maximo=10,
+    segundos=15 * 60,
+    mensaje="Demasiados intentos desde tu conexión. Probá de nuevo más tarde.",
+)
+limite_baja = LimiteDeIntentos(
+    maximo=20,
     segundos=15 * 60,
     mensaje="Demasiados intentos desde tu conexión. Probá de nuevo más tarde.",
 )
@@ -497,3 +505,77 @@ def publicar_propuesta(
 
     logger.info("La administradora publicó la propuesta %s", propuesta_id)
     return {"mensaje": "Publicada. Ya la pueden ver todas las colegas."}
+
+
+TokenDeBaja = Annotated[
+    str, Path(min_length=20, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+]
+
+
+def pagina(titulo: str, cuerpo: str) -> HTMLResponse:
+    """Arma una página web sencilla para la baja."""
+    return HTMLResponse(
+        f"""<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{titulo} · Aula Posible</title></head>
+<body style="font-family: sans-serif; max-width: 32rem; margin: 3rem auto;
+padding: 0 1rem; line-height: 1.5;">
+<h1>{titulo}</h1>
+{cuerpo}
+</body>
+</html>"""
+    )
+
+
+@app.get(
+    "/baja/{token}",
+    tags=["Contactos"],
+    response_class=HTMLResponse,
+    dependencies=[Depends(limite_baja)],
+)
+def pedir_confirmacion_de_baja(token: TokenDeBaja):
+    """Primer paso: muestra el botón. Todavía no borra nada."""
+    accion = html.escape(f"/baja/{token}", quote=True)
+    return pagina(
+        "¿Querés darte de baja?",
+        f"""<p>Si confirmás, no te vamos a escribir más para contarte
+de nuevas estrategias, encuentros o capacitaciones.</p>
+<form method="post" action="{accion}">
+<button type="submit" style="font-size: 1.1rem; padding: .6rem 1.2rem;">
+Confirmar baja</button>
+</form>""",
+    )
+
+
+@app.post(
+    "/baja/{token}",
+    tags=["Contactos"],
+    response_class=HTMLResponse,
+    dependencies=[Depends(limite_baja)],
+)
+def confirmar_baja(token: TokenDeBaja, sesion: SesionDB):
+    """Segundo paso: borra el contacto. Responde igual exista o no."""
+    contacto = sesion.scalar(select(Contacto).where(Contacto.token_baja == token))
+    if contacto is not None:
+        sesion.delete(contacto)
+        sesion.commit()
+        logger.info("Un contacto se dio de baja")
+    return pagina(
+        "Listo",
+        "<p>Si tu email estaba en nuestra lista, ya no te vamos a escribir. "
+        "¡Gracias por haber sido parte!</p>",
+    )
+
+
+@app.get(
+    "/admin/contactos",
+    tags=["Administradora"],
+    response_model=list[ContactoAdmin],
+)
+def ver_contactos(_administradora: AdministradoraActual, sesion: SesionDB):
+    contactos = sesion.scalars(select(Contacto).order_by(Contacto.fecha)).all()
+    logger.info("La administradora pidió los contactos: %s", len(contactos))
+    return contactos
+

@@ -146,5 +146,3 @@ class ContactoAdmin(BaseModel):
     email: str
     fecha: datetime
     version_texto: str
-
-

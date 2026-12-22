@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from conexion import obtener_sesion
+from limites import LimiteDeIntentos
 from modelos import Barrera, Contacto, Estrategia, Fuente, Paso, Propuesta
 from schemas import (
     EstrategiaFicha,
@@ -28,6 +29,15 @@ VERSION_TEXTO_CONTACTO = "1.0"
 MENSAJE_GRACIAS = (
     "¡Gracias por compartir tu estrategia! "
     "La vamos a revisar antes de publicarla."
+)
+
+limite_propuestas = LimiteDeIntentos(
+    maximo=5,
+    segundos=60 * 60,
+    mensaje=(
+        "Ya recibimos varias propuestas desde tu conexión. "
+        "Probá de nuevo dentro de una hora."
+    ),
 )
 
 app = FastAPI(
@@ -211,6 +221,7 @@ def buscar_estrategias(
     tags=["Propuestas"],
     response_model=PropuestaRespuesta,
     status_code=201,
+    dependencies=[Depends(limite_propuestas)],
 )
 def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
     if propuesta.sitio_web:

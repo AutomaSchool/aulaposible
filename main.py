@@ -1,36 +1,53 @@
 import logging
 import unicodedata
+from datetime import UTC, datetime, timedelta
 from difflib import get_close_matches
 from typing import Annotated, get_args
-
+ 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
-
+ 
 from conexion import obtener_sesion
 from limites import LimiteDeIntentos
-from modelos import Barrera, Contacto, Estrategia, Fuente, Paso, Propuesta
+from modelos import (
+    Administradora,
+    Barrera,
+    Contacto,
+    Estrategia,
+    Fuente,
+    Paso,
+    Propuesta,
+)
 from schemas import (
     EstrategiaFicha,
     EstrategiaResumen,
     Grupo,
     GrupoDeBarreras,
+    LoginDatos,
     PropuestaCrear,
     PropuestaRespuesta,
+    Token,
 )
-
+from seguridad import (
+    HASH_DE_RELLENO,
+    AdministradoraActual,
+    crear_token,
+    verificar_contrasena,
+)
+ 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aulaposible")
-
+ 
 SesionDB = Annotated[Session, Depends(obtener_sesion)]
-
+ 
 VERSION_CONDICIONES = "1.0"
 VERSION_TEXTO_CONTACTO = "1.0"
 MENSAJE_GRACIAS = (
     "¡Gracias por compartir tu estrategia! "
     "La vamos a revisar antes de publicarla."
 )
-
+ 
 limite_propuestas = LimiteDeIntentos(
     maximo=5,
     segundos=60 * 60,
@@ -39,14 +56,22 @@ limite_propuestas = LimiteDeIntentos(
         "Probá de nuevo dentro de una hora."
     ),
 )
-
+ 
+INTENTOS_PERMITIDOS = 5
+MINUTOS_DE_BLOQUEO = 15
+limite_login = LimiteDeIntentos(
+    maximo=10,
+    segundos=15 * 60,
+    mensaje="Demasiados intentos desde tu conexión. Probá de nuevo más tarde.",
+)
+ 
 app = FastAPI(
     title="AULAPOSIBLE",
     description="Estrategias para que todos aprendan",
     version="0.1.0",
 )
-
-
+ 
+ 
 def barrera_a_dict(barrera: Barrera) -> dict:
     return {
         "id": barrera.id,
@@ -56,13 +81,13 @@ def barrera_a_dict(barrera: Barrera) -> dict:
         "descripcion": barrera.descripcion,
         "palabras_clave": [palabra.texto for palabra in barrera.palabras_clave],
     }
-
-
+ 
+ 
 @app.get("/", tags=["General"])
 def inicio():
     return {"estado": "ok", "mensaje": "AULAPOSIBLE está funcionando"}
-
-
+ 
+ 
 @app.get("/barreras", tags=["Barreras"], response_model=list[GrupoDeBarreras])
 def listar_barreras(sesion: SesionDB):
     consulta = (
@@ -71,7 +96,7 @@ def listar_barreras(sesion: SesionDB):
         .order_by(Barrera.nombre)
     )
     barreras = sesion.scalars(consulta).all()
-
+ 
     grupos = []
     for grupo in get_args(Grupo):
         grupos.append(
@@ -89,11 +114,11 @@ def listar_barreras(sesion: SesionDB):
                 ],
             }
         )
-
+ 
     logger.info("Se pidieron las barreras: %s en total", len(barreras))
     return grupos
-
-
+ 
+ 
 @app.get(
     "/barreras/{barrera_id}/estrategias",
     tags=["Barreras"],
@@ -103,7 +128,7 @@ def listar_estrategias_de_barrera(barrera_id: int, sesion: SesionDB):
     barrera = sesion.get(Barrera, barrera_id)
     if barrera is None:
         raise HTTPException(status_code=404, detail="No existe esa barrera")
-
+ 
     consulta = (
         select(Estrategia)
         .where(Estrategia.barreras.any(Barrera.id == barrera_id))
@@ -111,7 +136,7 @@ def listar_estrategias_de_barrera(barrera_id: int, sesion: SesionDB):
         .order_by(Estrategia.titulo)
     )
     estrategias = sesion.scalars(consulta).all()
-
+ 
     logger.info(
         "Se pidieron las estrategias de la barrera %s: %s publicadas",
         barrera_id,
@@ -126,8 +151,8 @@ def listar_estrategias_de_barrera(barrera_id: int, sesion: SesionDB):
         }
         for estrategia in estrategias
     ]
-
-
+ 
+ 
 @app.get(
     "/estrategias/{estrategia_id}",
     tags=["Estrategias"],
@@ -137,7 +162,7 @@ def ver_ficha(estrategia_id: int, sesion: SesionDB):
     estrategia = sesion.get(Estrategia, estrategia_id)
     if estrategia is None or estrategia.estado != "publicado":
         raise HTTPException(status_code=404, detail="No existe esa estrategia")
-
+ 
     logger.info("Se pidió la ficha de la estrategia %s", estrategia_id)
     return {
         "id": estrategia.id,
@@ -153,8 +178,8 @@ def ver_ficha(estrategia_id: int, sesion: SesionDB):
         "fuentes": [fuente.texto for fuente in estrategia.fuentes],
         "autora": estrategia.autora,
     }
-
-
+ 
+ 
 def normalizar(texto: str) -> str:
     """Saca tildes y mayúsculas: «Lectúra» queda «lectura»."""
     separado = unicodedata.normalize("NFD", texto)
@@ -162,16 +187,16 @@ def normalizar(texto: str) -> str:
         letra for letra in separado if unicodedata.category(letra) != "Mn"
     )
     return sin_tildes.lower().strip()
-
-
+ 
+ 
 def coincide(buscada: str, textos: list[str]) -> bool:
     """Igual, contenida o parecida (tolera errores de ortografía)."""
     if any(buscada in texto for texto in textos):
         return True
     palabras = [palabra for texto in textos for palabra in texto.split()]
     return bool(get_close_matches(buscada, palabras, n=1, cutoff=0.8))
-
-
+ 
+ 
 @app.get("/buscar", tags=["Búsqueda"], response_model=list[EstrategiaResumen])
 def buscar_estrategias(
     sesion: SesionDB,
@@ -183,7 +208,7 @@ def buscar_estrategias(
             status_code=400,
             detail="Escribí al menos una palabra de 3 letras o más para buscar",
         )
-
+ 
     consulta = (
         select(Estrategia)
         .where(Estrategia.estado == "publicado")
@@ -192,7 +217,7 @@ def buscar_estrategias(
         )
     )
     estrategias = sesion.scalars(consulta).all()
-
+ 
     resultados = []
     for estrategia in estrategias:
         textos = [normalizar(estrategia.titulo)]
@@ -202,7 +227,7 @@ def buscar_estrategias(
         aciertos = sum(1 for buscada in buscadas if coincide(buscada, textos))
         if aciertos:
             resultados.append((aciertos, estrategia))
-
+ 
     resultados.sort(key=lambda par: (-par[0], par[1].titulo))
     logger.info("Búsqueda realizada: %s resultados", len(resultados))
     return [
@@ -214,8 +239,8 @@ def buscar_estrategias(
         }
         for _, estrategia in resultados
     ]
-
-
+ 
+ 
 @app.post(
     "/propuestas",
     tags=["Propuestas"],
@@ -227,7 +252,7 @@ def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
     if propuesta.sitio_web:
         logger.info("Propuesta descartada por el campo trampa")
         return {"mensaje": MENSAJE_GRACIAS}
-
+ 
     datos = propuesta.estrategia
     ids_pedidos = set(datos.barreras)
     barreras = sesion.scalars(
@@ -237,7 +262,7 @@ def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
         raise HTTPException(
             status_code=400, detail="Alguna de las barreras elegidas no existe"
         )
-
+ 
     titulo_repetido = sesion.scalar(
         select(Estrategia.id).where(Estrategia.titulo == datos.titulo)
     )
@@ -246,7 +271,7 @@ def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
             status_code=409,
             detail="Ya hay una estrategia con ese título. Probá con otro.",
         )
-
+ 
     estrategia = Estrategia(
         titulo=datos.titulo,
         principio=datos.principio,
@@ -262,7 +287,7 @@ def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
         fuentes=[Fuente(texto=texto) for texto in datos.fuentes],
     )
     sesion.add(estrategia)
-
+ 
     email = propuesta.email.lower()
     sesion.add(
         Propuesta(
@@ -273,7 +298,7 @@ def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
             version_condiciones=VERSION_CONDICIONES,
         )
     )
-
+ 
     if propuesta.quiere_contacto:
         ya_esta = sesion.scalar(select(Contacto.id).where(Contacto.email == email))
         if ya_esta is None:
@@ -284,8 +309,70 @@ def enviar_propuesta(propuesta: PropuestaCrear, sesion: SesionDB):
                     version_texto=VERSION_TEXTO_CONTACTO,
                 )
             )
-
+ 
     sesion.commit()
     logger.info("Propuesta recibida: estrategia %s, pendiente", estrategia.id)
     return {"mensaje": MENSAJE_GRACIAS}
-
+ 
+ 
+def con_zona_horaria(momento: datetime | None) -> datetime | None:
+    """SQLite devuelve las fechas sin zona horaria: les ponemos UTC."""
+    if momento is not None and momento.tzinfo is None:
+        return momento.replace(tzinfo=UTC)
+    return momento
+ 
+ 
+@app.post(
+    "/login",
+    tags=["Administradora"],
+    response_model=Token,
+    dependencies=[Depends(limite_login)],
+)
+def iniciar_sesion(datos: LoginDatos, sesion: SesionDB):
+    credenciales_invalidas = HTTPException(
+        status_code=401, detail="Usuario o contraseña incorrectos"
+    )
+    administradora = sesion.scalar(
+        select(Administradora).where(Administradora.usuario == datos.usuario)
+    )
+    if administradora is None:
+        verificar_contrasena(datos.contrasena, HASH_DE_RELLENO)
+        logger.info("Inicio de sesión fallido")
+        raise credenciales_invalidas
+ 
+    ahora = datetime.now(UTC)
+    bloqueada_hasta = con_zona_horaria(administradora.bloqueada_hasta)
+    contrasena_correcta = verificar_contrasena(
+        datos.contrasena, administradora.hash_contrasena
+    )
+ 
+    if bloqueada_hasta is not None and bloqueada_hasta > ahora:
+        logger.info("Inicio de sesión rechazado: cuenta bloqueada")
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiados intentos. Probá de nuevo en 15 minutos.",
+        )
+ 
+    if not contrasena_correcta:
+        administradora.intentos_fallidos += 1
+        if administradora.intentos_fallidos >= INTENTOS_PERMITIDOS:
+            administradora.bloqueada_hasta = ahora + timedelta(
+                minutes=MINUTOS_DE_BLOQUEO
+            )
+            administradora.intentos_fallidos = 0
+            logger.info("Cuenta bloqueada por %s minutos", MINUTOS_DE_BLOQUEO)
+        sesion.commit()
+        logger.info("Inicio de sesión fallido")
+        raise credenciales_invalidas
+ 
+    administradora.intentos_fallidos = 0
+    administradora.bloqueada_hasta = None
+    sesion.commit()
+    logger.info("Inicio de sesión correcto")
+    return {"access_token": crear_token(administradora.usuario)}
+ 
+ 
+@app.get("/admin/yo", tags=["Administradora"])
+def quien_soy(administradora: AdministradoraActual):
+    return {"usuario": administradora.usuario}
+ 

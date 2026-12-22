@@ -171,3 +171,14 @@ class Contacto(Base):
         unique=True,
         default=lambda: secrets.token_urlsafe(32),
     )
+
+class Administradora(Base):
+    __tablename__ = "administradoras"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario: Mapped[str] = mapped_column(String(50), unique=True)
+    hash_contrasena: Mapped[str] = mapped_column(String(60))
+    intentos_fallidos: Mapped[int] = mapped_column(default=0)
+    bloqueada_hasta: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )

@@ -1,17 +1,20 @@
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-URL_BASE_DE_DATOS = "sqlite:///./aulaposible.db"
+from config import configuracion
+
+URL_BASE_DE_DATOS = configuracion.url_base_de_datos
+ES_SQLITE = URL_BASE_DE_DATOS.startswith("sqlite")
 
 engine = create_engine(
     URL_BASE_DE_DATOS,
-    connect_args={"check_same_thread": False},
+    connect_args={"check_same_thread": False} if ES_SQLITE else {},
 )
 
 
 @event.listens_for(engine, "connect")
 def activar_reglas_de_sqlite(conexion, _registro):
-    if URL_BASE_DE_DATOS.startswith("sqlite"):
+    if ES_SQLITE:
         cursor = conexion.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
@@ -30,3 +33,4 @@ def obtener_sesion():
         yield sesion
     finally:
         sesion.close()
+

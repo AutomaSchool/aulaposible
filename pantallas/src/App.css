@@ -454,3 +454,48 @@ main,
   border-top: none;
   padding-top: 0;
 }
+
+/* Pie de página con el botón «Acerca de». */
+.pie {
+  margin-top: 24px;
+  padding-bottom: 24px;
+  display: flex;
+  justify-content: center;
+}
+
+.boton-pie {
+  border: 2px solid var(--oscuro);
+  border-radius: 999px;
+  padding: 8px 18px;
+  background: #ffffff;
+  color: var(--oscuro);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Pantalla «Acerca de»: misma tarjeta que la ficha. */
+.acerca p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.principios {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.acerca-nota {
+  font-size: 0.9rem;
+  color: var(--suave);
+}
+
+.acerca-academia {
+  align-self: flex-start;
+  margin-top: 4px;
+  background: var(--oscuro);
+  color: #ffffff;
+  text-decoration: none;
+}

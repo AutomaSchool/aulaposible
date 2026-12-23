@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { pedir } from './api'
+import AcercaDe from './AcercaDe'
 import Ficha from './Ficha'
 import Herramientas from './Herramientas'
 import { principioExplicado } from './principios'
@@ -17,6 +18,15 @@ function App() {
   const [resultado, setResultado] = useState(null)
   // Número de la estrategia abierta en su ficha (null = ninguna).
   const [fichaAbierta, setFichaAbierta] = useState(null)
+  // «Acerca de» abierto o no. Al cerrarlo, el foco vuelve a su botón.
+  const [acercaAbierto, setAcercaAbierto] = useState(false)
+  const botonAcercaRef = useRef(null)
+  const acercaSeAbrio = useRef(false)
+
+  useEffect(() => {
+    if (acercaAbierto) acercaSeAbrio.current = true
+    else if (acercaSeAbrio.current) botonAcercaRef.current?.focus()
+  }, [acercaAbierto])
 
   // Al abrir la página, pedimos las barreras a la API.
   useEffect(() => {
@@ -67,10 +77,11 @@ function App() {
         {fichaAbierta !== null && (
           <Ficha id={fichaAbierta} alVolver={() => setFichaAbierta(null)} />
         )}
+        {acercaAbierto && <AcercaDe alVolver={() => setAcercaAbierto(false)} />}
 
         {/* El inicio queda escondido (no borrado) mientras se ve una ficha:
             así, al volver, siguen ahí la búsqueda y los resultados. */}
-        <div className="inicio" hidden={fichaAbierta !== null}>
+        <div className="inicio" hidden={fichaAbierta !== null || acercaAbierto}>
         <h1 className="pregunta">¿Qué está pasando en tu aula?</h1>
 
         <form className="buscador" onSubmit={buscar} role="search">
@@ -91,7 +102,7 @@ function App() {
             {...resultado}
             alCerrar={() => setResultado(null)}
             alElegir={setFichaAbierta}
-            visible={fichaAbierta === null}
+            visible={fichaAbierta === null && !acercaAbierto}
           />
         )}
 
@@ -132,6 +143,17 @@ function App() {
           <span>Compartila y ayudá a otros docentes.</span>
           <button type="button" className="boton">Compartir mi estrategia</button>
         </aside>
+
+        <footer className="pie">
+          <button
+            ref={botonAcercaRef}
+            type="button"
+            className="boton-pie"
+            onClick={() => setAcercaAbierto(true)}
+          >
+            Acerca de Aula Posible
+          </button>
+        </footer>
         </div>
       </main>
     </div>

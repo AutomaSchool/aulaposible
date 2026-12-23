@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from difflib import get_close_matches
 from typing import Annotated, get_args
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -427,30 +427,6 @@ def iniciar_sesion(datos: LoginDatos, sesion: SesionDB):
 @app.get("/admin/yo", tags=["Administradora"])
 def quien_soy(administradora: AdministradoraActual):
     return {"usuario": administradora.usuario}
-
-
-def tapar_ip(valor: str | None) -> str | None:
-    """Muestra solo el principio de cada IP: 181.47.x.x (dato personal)."""
-    if not valor:
-        return None
-    tapadas = []
-    for ip in valor.split(","):
-        partes = ip.strip().split(".")
-        tapadas.append(".".join(partes[:2]) + ".x.x" if len(partes) == 4 else "?")
-    return ", ".join(tapadas)
-
-
-# TEMPORAL: solo para averiguar qué dirección ve la API detrás de Render.
-# Se borra después de la prueba.
-@app.get("/admin/diagnostico-ip", tags=["Administradora"])
-def diagnostico_ip(request: Request, administradora: AdministradoraActual):
-    encabezados = request.headers
-    return {
-        "client_host": tapar_ip(request.client.host if request.client else None),
-        "x_forwarded_for": tapar_ip(encabezados.get("x-forwarded-for")),
-        "cf_connecting_ip": tapar_ip(encabezados.get("cf-connecting-ip")),
-        "true_client_ip": tapar_ip(encabezados.get("true-client-ip")),
-    }
 
 
 def propuesta_a_dict(propuesta: Propuesta) -> dict:

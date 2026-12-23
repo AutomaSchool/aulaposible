@@ -1,8 +1,30 @@
+import ipaddress
 import time
 from collections import deque
 from threading import Lock
 
 from fastapi import HTTPException, Request
+
+
+def lugar_de_la_visita(request: Request) -> str:
+    """Devuelve la dirección (IP) real de quien visita.
+
+    En Render, todas las visitas pasan antes por Cloudflare, que anota la
+    dirección real en la etiqueta «CF-Connecting-IP». Cloudflare rechaza
+    cualquier visita que traiga esa etiqueta inventada (error 1000), así
+    que un tramposo no la puede falsificar. Lo comprobamos el 22 y el 23
+    de diciembre de 2026. Otras etiquetas, como X-Forwarded-For, sí se
+    pueden inventar: por eso no las usamos.
+
+    En la compu de Lu no hay Cloudflare: ahí se usa la dirección de siempre.
+    """
+    etiqueta = request.headers.get("cf-connecting-ip", "").strip()
+    if etiqueta:
+        try:
+            return str(ipaddress.ip_address(etiqueta))
+        except ValueError:
+            pass  # No es una dirección válida: no la tomamos en cuenta.
+    return request.client.host if request.client else "desconocido"
 
 
 class LimiteDeIntentos:
@@ -21,7 +43,7 @@ class LimiteDeIntentos:
         self.candado = Lock()
 
     def __call__(self, request: Request) -> None:
-        lugar = request.client.host if request.client else "desconocido"
+        lugar = lugar_de_la_visita(request)
         ahora = time.monotonic()
 
         with self.candado:
@@ -44,3 +66,4 @@ class LimiteDeIntentos:
                 visitas.popleft()
             if not visitas:
                 del self.registro[lugar]
+

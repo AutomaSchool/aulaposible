@@ -1,111 +1,115 @@
+/* Paleta de Aula Posible (23-dic-2026): fondo dorado claro → naranja → lila
+   con libritos de luz volando (lo único que se mueve), y degradés de violeta → fucsia → coral → naranja → dorado en los grupos,
+   como las referencias que eligió Lu. */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Fondo: dorado claro arriba, naranja suave al medio y lila abajo. */
+  --fondo-arriba: #f7e3a8;
+  --fondo-medio: #f6c08e;
+  --fondo-abajo: #d8c4f0;
+  /* Letras que van directo sobre el fondo. */
+  --tinta-fondo: #2a1a3f;
+  --suave-fondo: #4f4366;
+  --tarjeta: #ffffff;
+  --tarjeta-borde: #e8ddf5;
+  --tinta: #2a1a3f;
+  --suave: #6b5a80;
+  --chip: #f3ecfc;
+  --oscuro: #2a1a3f;
+  --oro: #e9bd4f;
+  --oro-claro: #f3d98a;
+  --violeta: #6a3df5;
+  --fucsia: #e0368f;
+  --coral: #f2545b;
+  --error: #b42318;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --letra: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  /* 100 % (y no 16px fijos) respeta el tamaño de letra que cada persona
+     eligió en su navegador. Todo lo demás se mide en rem, y crece con él. */
+  font: 100%/1.5 var(--letra);
+  color: var(--tinta);
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--fondo-arriba), var(--fondo-medio) 50%, var(--fondo-abajo)) fixed;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+/* Libritos de luz que vuelan en el fondo (dibujo propio, hecho con código). */
+.fondo-libros {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.libro-volador {
+  position: absolute;
+  bottom: -60px;
+  animation-name: volar;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+.libro-volador svg {
+  display: block;
+  width: 100%;
+  fill: rgba(255, 255, 255, 0.8);
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 16px rgba(255, 240, 200, 0.9));
+}
+
+/* Suben despacio de abajo hacia arriba, se balancean y giran apenas. */
+@keyframes volar {
+  0% {
+    transform: translate(0, 0) rotate(-8deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate(30px, -55vh) rotate(6deg);
+  }
+  90% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-10px, -115vh) rotate(-6deg);
+    opacity: 0;
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+
+/* Si la persona pidió «reducir movimiento» en su aparato, los libros
+   quedan quietos. */
+@media (prefers-reduced-motion: reduce) {
+  .libro-volador {
+    animation: none;
+    opacity: 0.6;
   }
 }
-p {
-  margin: 0;
+
+/* Con el botón «Pausar libros», quedan quietos donde estaban. */
+.fondo-libros.quietos .libro-volador {
+  animation-play-state: paused;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+button,
+input {
+  font: inherit;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* Contorno bien visible al moverse con el teclado (accesibilidad).
+   Violeta oscuro con anillo blanco: se ve sobre cualquier color del fondo
+   (el dorado anterior casi no se distinguía del fondo: 1,1 a 1). */
+:focus-visible {
+  outline: 3px solid var(--oscuro);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #ffffff;
 }

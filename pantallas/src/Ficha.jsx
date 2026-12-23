@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { pedir } from './api'
+import { principioExplicado } from './principios'
 
 // Pantalla 2: la ficha de una estrategia.
 // Primero los pasos, para usarla ya. El fundamento, las fuentes y la autora
@@ -47,10 +48,7 @@ function Ficha({ id, alVolver }) {
           </ul>
 
           <p className="datos">
-            <span className="pastilla">Principio DUA: {ficha.principio}</span>
-            <span className="pastilla">
-              {ficha.necesita_recursos ? 'Con recursos' : 'Sin recursos'}
-            </span>
+            <span className="pastilla">{principioExplicado(ficha.principio)}</span>
           </p>
 
           <h2 className="ficha-subtitulo">Cómo se hace</h2>

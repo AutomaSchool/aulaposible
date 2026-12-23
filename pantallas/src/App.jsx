@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { pedir } from './api'
 import Ficha from './Ficha'
 import Herramientas from './Herramientas'
+import { principioExplicado } from './principios'
 import './App.css'
 
 // Si la API tarda más que esto, mostramos el mensaje de «despertando».
@@ -188,8 +189,7 @@ function ListaDeEstrategias({ estrategias, alElegir }) {
             {e.titulo}
           </button>
           <span className="datos">
-            <span className="pastilla">Principio DUA: {e.principio}</span>
-            <span className="pastilla">{e.necesita_recursos ? 'Con recursos' : 'Sin recursos'}</span>
+            <span className="pastilla">{principioExplicado(e.principio)}</span>
           </span>
         </li>
       ))}

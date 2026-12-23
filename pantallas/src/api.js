@@ -1,6 +1,10 @@
-// Dirección de la API. En la compu se usa «/api» (Vite la lleva a Render).
-// Al publicar, se define VITE_API_URL con la dirección real.
-const BASE = import.meta.env.VITE_API_URL ?? '/api'
+// Dirección de la API.
+// - En la compu («npm run dev») se usa «/api»: Vite la lleva a Render.
+// - Publicada (Cloudflare), se usa la dirección real de la API en Render.
+// Si algún día cambia, se puede pisar con la variable VITE_API_URL.
+const BASE =
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.PROD ? 'https://aulaposible.onrender.com' : '/api')
 
 // Pide algo a la API y devuelve los datos.
 // Si la API responde con un error, lanza un Error con su mensaje.

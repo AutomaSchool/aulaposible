@@ -8,11 +8,13 @@ from difflib import get_close_matches
 from typing import Annotated, get_args
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from conexion import SesionLocal, obtener_sesion
+from config import configuracion
 from limites import LimiteDeIntentos
 from modelos import (
     Administradora,
@@ -114,6 +116,18 @@ app = FastAPI(
     title="AULAPOSIBLE",
     description="Estrategias para que todos aprendan",
     version="0.1.0",
+)
+
+# CORS: solo las pantallas publicadas pueden pedirle datos a la API desde
+# el navegador. Las direcciones vienen de ORIGENES_PERMITIDOS (Render).
+# Nunca «*». Sin cookies: el token de la administradora va en un encabezado.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=configuracion.lista_de_origenes,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
 
 

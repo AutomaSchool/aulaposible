@@ -1,0 +1,12 @@
+// Configuración para publicar las pantallas en Cloudflare Workers.
+// Solo archivos estáticos (la carpeta dist que arma «npm run build»):
+// no hay código del lado del servidor. «single-page-application» hace que
+// cualquier dirección muestre la app en vez de un error 404.
+{
+  "name": "aulaposible",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

@@ -499,3 +499,15 @@ main,
   color: #ffffff;
   text-decoration: none;
 }
+
+/* Cartel «Muy pronto»: reemplaza al botón de compartir hasta que exista el formulario.
+   No es un botón (no se puede tocar), por eso no tiene borde de botón ni cursor de mano. */
+.muy-pronto {
+  align-self: flex-start;
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--oscuro);
+  font-size: 0.9rem;
+  font-weight: 700;
+}

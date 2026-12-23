@@ -140,8 +140,9 @@ function App() {
 
         <aside className="invitacion">
           <b>¿Tenés una estrategia que te funciona?</b>
-          <span>Compartila y ayudá a otros docentes.</span>
-          <button type="button" className="boton">Compartir mi estrategia</button>
+          <span>Vas a poder compartirla desde acá y ayudar a otros docentes.</span>
+          {/* Cartel, no botón: el formulario para enviar estrategias todavía no existe. */}
+          <span className="muy-pronto">Muy pronto</span>
         </aside>
 
         <footer className="pie">
@@ -201,7 +202,7 @@ function Resultado({ titulo, clave, datos, error, alCerrar, alElegir, visible })
 // Lista de estrategias: se toca el título para abrir la ficha.
 function ListaDeEstrategias({ estrategias, alElegir }) {
   if (estrategias.length === 0) {
-    return <p>Todavía no hay estrategias publicadas acá. ¿Tenés una que te funcione? Compartila.</p>
+    return <p>Todavía no hay estrategias publicadas acá. Muy pronto vas a poder compartir la tuya.</p>
   }
   return (
     <ul className="lista">

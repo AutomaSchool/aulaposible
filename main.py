@@ -535,6 +535,31 @@ def publicar_propuesta(
     return {"mensaje": "Publicada. Ya la pueden ver todas las colegas."}
 
 
+@app.delete(
+    "/admin/estrategias/{estrategia_id}",
+    tags=["Administradora"],
+    response_model=PropuestaRespuesta,
+)
+def borrar_estrategia(
+    estrategia_id: int,
+    _administradora: AdministradoraActual,
+    sesion: SesionDB,
+):
+    """Saca una estrategia (publicada o pendiente) y la borra para siempre.
+
+    Con ella se borran sus pasos, sus fuentes y su propuesta. Las barreras
+    y los contactos no se tocan. No hay papelera: no se puede deshacer.
+    """
+    estrategia = sesion.get(Estrategia, estrategia_id)
+    if estrategia is None:
+        raise HTTPException(status_code=404, detail="No existe esa estrategia")
+    sesion.delete(estrategia)
+    sesion.commit()
+
+    logger.info("La administradora borró la estrategia %s", estrategia_id)
+    return {"mensaje": "Borrada. Ya no se ve en ningún lado."}
+
+
 TokenDeBaja = Annotated[
     str, Path(min_length=20, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 ]
@@ -606,4 +631,3 @@ def ver_contactos(_administradora: AdministradoraActual, sesion: SesionDB):
     contactos = sesion.scalars(select(Contacto).order_by(Contacto.fecha)).all()
     logger.info("La administradora pidió los contactos: %s", len(contactos))
     return contactos
-

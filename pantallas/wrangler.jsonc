@@ -2,11 +2,19 @@
 // Solo archivos estáticos (la carpeta dist que arma «npm run build»):
 // no hay código del lado del servidor. «single-page-application» hace que
 // cualquier dirección muestre la app en vez de un error 404.
+// La app vive solo en aulaposible.ar y www.aulaposible.ar: las direcciones
+// workers.dev (que llevan el nombre de la cuenta) quedan apagadas.
 {
   "name": "aulaposible",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
-  }
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "aulaposible.ar", "custom_domain": true },
+    { "pattern": "www.aulaposible.ar", "custom_domain": true }
+  ]
 }

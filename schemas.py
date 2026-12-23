@@ -105,6 +105,15 @@ class EstrategiaResumen(BaseModel):
     necesita_recursos: bool
 
 
+class BarreraEncontrada(BaseModel):
+    """Una situación (barrera) que coincide con lo que escribió la colega."""
+
+    id: int
+    nombre: str
+    descripcion: str
+    estrategias: list[EstrategiaResumen]
+
+
 class EstrategiaFicha(BaseModel):
     id: int
     titulo: str

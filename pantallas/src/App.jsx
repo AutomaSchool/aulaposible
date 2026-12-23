@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { pedir } from './api'
+import Ficha from './Ficha'
 import Herramientas from './Herramientas'
 import './App.css'
 
@@ -13,6 +14,8 @@ function App() {
   const [error, setError] = useState('')
   const [palabra, setPalabra] = useState('')
   const [resultado, setResultado] = useState(null)
+  // Número de la estrategia abierta en su ficha (null = ninguna).
+  const [fichaAbierta, setFichaAbierta] = useState(null)
 
   // Al abrir la página, pedimos las barreras a la API.
   useEffect(() => {
@@ -28,14 +31,15 @@ function App() {
     return () => clearTimeout(aviso)
   }, [])
 
-  // Muestra las estrategias que devolvió la API, con un título arriba.
-  async function mostrar(titulo, ruta) {
-    setResultado({ titulo, estrategias: null, error: '' })
+  // Muestra lo que devolvió la API, con un título arriba.
+  // «clave» dice qué trajo: «estrategias» (una barrera) o «situaciones» (búsqueda).
+  async function mostrar(titulo, ruta, clave) {
+    setResultado({ titulo, clave, datos: null, error: '' })
     try {
-      const estrategias = await pedir(ruta)
-      setResultado({ titulo, estrategias, error: '' })
+      const datos = await pedir(ruta)
+      setResultado({ titulo, clave, datos, error: '' })
     } catch (e) {
-      setResultado({ titulo, estrategias: [], error: e.message })
+      setResultado({ titulo, clave, datos: [], error: e.message })
     }
   }
 
@@ -43,11 +47,11 @@ function App() {
     evento.preventDefault()
     const texto = palabra.trim()
     if (texto === '') return
-    mostrar(`Resultados para «${texto}»`, `/buscar?palabra=${encodeURIComponent(texto)}`)
+    mostrar(`Esto puede estar pasando en tu aula`, `/buscar?palabra=${encodeURIComponent(texto)}`, 'situaciones')
   }
 
   function elegirBarrera(barrera) {
-    mostrar(barrera.nombre, `/barreras/${barrera.id}/estrategias`)
+    mostrar(barrera.nombre, `/barreras/${barrera.id}/estrategias`, 'estrategias')
   }
 
   return (
@@ -59,22 +63,36 @@ function App() {
       </header>
 
       <main>
+        {fichaAbierta !== null && (
+          <Ficha id={fichaAbierta} alVolver={() => setFichaAbierta(null)} />
+        )}
+
+        {/* El inicio queda escondido (no borrado) mientras se ve una ficha:
+            así, al volver, siguen ahí la búsqueda y los resultados. */}
+        <div className="inicio" hidden={fichaAbierta !== null}>
         <h1 className="pregunta">¿Qué está pasando en tu aula?</h1>
 
         <form className="buscador" onSubmit={buscar} role="search">
-          <label htmlFor="palabra" className="oculto">Buscar una estrategia</label>
+          <label htmlFor="palabra" className="oculto">Contá qué pasa en tu aula</label>
           <input
             id="palabra"
             type="search"
             value={palabra}
             onChange={(e) => setPalabra(e.target.value)}
-            placeholder="Escribí, por ejemplo: consigna"
+            placeholder="Por ejemplo: no copia, se levanta, no entiende la consigna"
             maxLength={50}
           />
           <button type="submit">Buscar</button>
         </form>
 
-        {resultado && <Resultado {...resultado} alCerrar={() => setResultado(null)} />}
+        {resultado && (
+          <Resultado
+            {...resultado}
+            alCerrar={() => setResultado(null)}
+            alElegir={setFichaAbierta}
+            visible={fichaAbierta === null}
+          />
+        )}
 
         <p className="etiqueta">O elegí una barrera</p>
 
@@ -113,19 +131,22 @@ function App() {
           <span>Compartila y ayudá a otros docentes.</span>
           <button type="button" className="boton">Compartir mi estrategia</button>
         </aside>
+        </div>
       </main>
     </div>
   )
 }
 
-// Caja con las estrategias encontradas (o un aviso si no hay).
-// Al aparecer, el foco salta al título: quien usa lector de pantalla lo
-// escucha enseguida, y en el celular la página se mueve hasta ahí.
-function Resultado({ titulo, estrategias, error, alCerrar }) {
+// Caja con el resultado: las estrategias de una barrera, o las situaciones
+// (barreras) que coinciden con lo que escribió la colega, cada una con sus
+// estrategias debajo. Al aparecer, el foco salta al título: quien usa lector
+// de pantalla lo escucha enseguida, y en el celular la página se mueve hasta ahí.
+function Resultado({ titulo, clave, datos, error, alCerrar, alElegir, visible }) {
   const tituloRef = useRef(null)
+  // También al volver de una ficha (visible pasa a verdadero).
   useEffect(() => {
-    tituloRef.current?.focus()
-  }, [titulo])
+    if (visible) tituloRef.current?.focus()
+  }, [titulo, datos, visible])
 
   return (
     <section className="resultado" aria-live="polite">
@@ -133,25 +154,46 @@ function Resultado({ titulo, estrategias, error, alCerrar }) {
         <h2 ref={tituloRef} tabIndex={-1}>{titulo}</h2>
         <button type="button" className="cerrar" onClick={alCerrar} aria-label="Cerrar resultados">✕</button>
       </div>
-      {estrategias === null && <p>Buscando…</p>}
+      {datos === null && <p>Buscando…</p>}
       {error && <p className="error">{error}</p>}
-      {estrategias?.length === 0 && !error && (
-        <p>Todavía no hay estrategias publicadas acá. ¿Tenés una que te funcione? Compartila.</p>
+
+      {clave === 'estrategias' && datos && !error && (
+        <ListaDeEstrategias estrategias={datos} alElegir={alElegir} />
       )}
-      {estrategias?.length > 0 && (
-        <ul className="lista">
-          {estrategias.map((e) => (
-            <li key={e.id}>
-              <b>{e.titulo}</b>
-              <span className="datos">
-                <span className="pastilla">{e.principio}</span>
-                <span className="pastilla">{e.necesita_recursos ? 'Con recursos' : 'Sin recursos'}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+
+      {clave === 'situaciones' && datos?.length === 0 && !error && (
+        <p>No encontramos esa situación. Probá contarlo con otras palabras, o elegí una barrera de la lista de abajo.</p>
       )}
+      {clave === 'situaciones' && datos?.map((s) => (
+        <div key={s.id} className="situacion">
+          <h3>{s.nombre}</h3>
+          <p className="situacion-descripcion">{s.descripcion}</p>
+          <ListaDeEstrategias estrategias={s.estrategias} alElegir={alElegir} />
+        </div>
+      ))}
     </section>
+  )
+}
+
+// Lista de estrategias: se toca el título para abrir la ficha.
+function ListaDeEstrategias({ estrategias, alElegir }) {
+  if (estrategias.length === 0) {
+    return <p>Todavía no hay estrategias publicadas acá. ¿Tenés una que te funcione? Compartila.</p>
+  }
+  return (
+    <ul className="lista">
+      {estrategias.map((e) => (
+        <li key={e.id}>
+          <button type="button" className="ver-estrategia" onClick={() => alElegir(e.id)}>
+            {e.titulo}
+          </button>
+          <span className="datos">
+            <span className="pastilla">Principio DUA: {e.principio}</span>
+            <span className="pastilla">{e.necesita_recursos ? 'Con recursos' : 'Sin recursos'}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

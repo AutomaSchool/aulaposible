@@ -8,10 +8,15 @@
   gap: 16px;
 }
 
-main {
+main,
+.inicio {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.inicio[hidden] {
+  display: none;
 }
 
 /* Nombre en degradé violeta a fucsia, sobre el fondo pastel. */
@@ -316,4 +321,136 @@ main {
 .resultado h2:focus {
   outline: none;
   box-shadow: none;
+}
+
+/* Título de cada estrategia en los resultados: se toca para abrir la ficha. */
+.ver-estrategia {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--violeta);
+  font-weight: 700;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ver-estrategia::after {
+  content: ' →';
+}
+
+/* Pantalla 2: la ficha. Tarjeta lavanda muy clara, para leer cómodo. */
+.ficha {
+  background: linear-gradient(180deg, #faf7ff, #efe8fc);
+  border: 2px solid #c9b3f2;
+  border-radius: 18px;
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--tinta);
+}
+
+.volver {
+  align-self: flex-start;
+  border: 2px solid var(--oscuro);
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: #ffffff;
+  color: var(--oscuro);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ficha-titulo {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+.ficha-titulo:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.ficha-barreras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ficha-barreras li {
+  background: linear-gradient(90deg, #e6dcfb, #c9b3f2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+}
+
+.ficha .datos {
+  margin: 0;
+}
+
+.ficha-subtitulo {
+  margin: 6px 0 0;
+  font-size: 1.1rem;
+}
+
+.pasos {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 1.05rem;
+}
+
+.plegable {
+  border-top: 1px solid #c9b3f2;
+  padding-top: 10px;
+}
+
+.plegable summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--oscuro);
+}
+
+.plegable p {
+  margin: 8px 0;
+}
+
+.fuentes {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.9rem;
+  color: var(--suave);
+}
+
+/* Búsqueda: cada situación (barrera) que coincide, con sus estrategias. */
+.situacion {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 5px solid #8b5cf6;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f6f1ff, #ece2fc);
+}
+
+.situacion h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--oscuro);
+}
+
+.situacion-descripcion {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+}
+
+.situacion .lista li:first-child {
+  border-top: none;
+  padding-top: 0;
 }

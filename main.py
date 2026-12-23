@@ -1,5 +1,6 @@
 import html
 import logging
+import re
 import unicodedata
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -23,6 +24,7 @@ from modelos import (
     Propuesta,
 )
 from schemas import (
+    BarreraEncontrada,
     ContactoAdmin,
     EstrategiaCrear,
     EstrategiaFicha,
@@ -232,53 +234,146 @@ def normalizar(texto: str) -> str:
     return sin_tildes.lower().strip()
 
 
-def coincide(buscada: str, textos: list[str]) -> bool:
-    """Igual, contenida o parecida (tolera errores de ortografía)."""
-    if any(buscada in texto for texto in textos):
+MAXIMO_DE_SITUACIONES = 5
+
+# Palabras muy comunes que no ayudan a encontrar nada: si quedaran,
+# «da vuelta las letras» traería todo lo que dice «las».
+PALABRAS_VACIAS = {
+    "las",
+    "los",
+    "una",
+    "unas",
+    "unos",
+    "que",
+    "con",
+    "por",
+    "para",
+    "del",
+    "sus",
+    "muy",
+    "mas",
+    "este",
+    "esta",
+    "esto",
+    "ese",
+    "esa",
+    "eso",
+    "como",
+    "cuando",
+    "hay",
+    "tiene",
+    "tienen",
+    "pero",
+    "porque",
+    "mis",
+    "alumno",
+    "alumna",
+    "alumnos",
+    "alumnas",
+    "chico",
+    "chica",
+    "chicos",
+    "chicas",
+    "nene",
+    "nena",
+    "nenes",
+    "estudiante",
+    "estudiantes",
+    "aula",
+}
+
+
+def palabras_de(texto: str) -> list[str]:
+    """Separa en palabras sueltas, sin signos: «letras,» queda «letras»."""
+    return re.findall(r"[a-z0-9ñ]+", normalizar(texto))
+
+
+def misma_palabra(buscada: str, palabra: str) -> bool:
+    """Igual, con la misma raíz (copia / copiar) o con un error de tipeo."""
+    if buscada == palabra:
         return True
-    palabras = [palabra for texto in textos for palabra in texto.split()]
-    return bool(get_close_matches(buscada, palabras, n=1, cutoff=0.8))
+    if len(buscada) < 5:
+        # Palabra corta: solo si la otra empieza igual («lee» / «leer»).
+        return palabra.startswith(buscada)
+    if len(palabra) < 5:
+        return False
+    if buscada[:5] == palabra[:5]:
+        return True
+    return bool(get_close_matches(buscada, [palabra], n=1, cutoff=0.85))
 
 
-@app.get("/buscar", tags=["Búsqueda"], response_model=list[EstrategiaResumen])
-def buscar_estrategias(
+def puntaje(buscadas: list[str], frase: str, textos: list[str]) -> int:
+    """Cuántas palabras buscadas aparecen; las frases de aula enteras suman más."""
+    palabras = {p for texto in textos for p in palabras_de(texto)}
+    puntos = sum(
+        1 for buscada in buscadas if any(misma_palabra(buscada, p) for p in palabras)
+    )
+    for texto in textos:
+        clave = normalizar(texto)
+        if " " in clave and clave in frase:
+            puntos += 2
+    return puntos
+
+
+@app.get("/buscar", tags=["Búsqueda"], response_model=list[BarreraEncontrada])
+def buscar_situacion(
     sesion: SesionDB,
     palabra: Annotated[str, Query(max_length=50)] = "",
 ):
-    buscadas = [p for p in normalizar(palabra).split() if len(p) >= 3]
+    """La colega escribe lo que ve en el aula; devolvemos las barreras que
+    coinciden (primero la situación) con sus estrategias publicadas."""
+    frase = " ".join(palabras_de(palabra))
+    buscadas = [
+        p
+        for p in dict.fromkeys(frase.split())
+        if len(p) >= 3 and p not in PALABRAS_VACIAS
+    ]
     if not buscadas:
         raise HTTPException(
             status_code=400,
-            detail="Escribí al menos una palabra de 3 letras o más para buscar",
+            detail="Contanos con un poco más de detalle qué pasa en tu aula",
         )
 
-    consulta = (
-        select(Estrategia)
-        .where(Estrategia.estado == "publicado")
-        .options(selectinload(Estrategia.barreras).selectinload(Barrera.palabras_clave))
+    consulta = select(Barrera).options(
+        selectinload(Barrera.palabras_clave), selectinload(Barrera.estrategias)
     )
-    estrategias = sesion.scalars(consulta).all()
+    encontradas = []
+    for barrera in sesion.scalars(consulta).all():
+        publicadas = sorted(
+            (e for e in barrera.estrategias if e.estado == "publicado"),
+            key=lambda e: e.titulo,
+        )
+        textos = [barrera.nombre]
+        textos += [clave.texto for clave in barrera.palabras_clave]
+        textos += [e.titulo for e in publicadas]
+        puntos = puntaje(buscadas, frase, textos)
+        if puntos:
+            encontradas.append((puntos, barrera, publicadas))
 
-    resultados = []
-    for estrategia in estrategias:
-        textos = [normalizar(estrategia.titulo)]
-        for barrera in estrategia.barreras:
-            textos.append(normalizar(barrera.nombre))
-            textos += [normalizar(clave.texto) for clave in barrera.palabras_clave]
-        aciertos = sum(1 for buscada in buscadas if coincide(buscada, textos))
-        if aciertos:
-            resultados.append((aciertos, estrategia))
+    if encontradas:
+        mejor = max(puntos for puntos, _, _ in encontradas)
+        # Quedan las que se acercan a la mejor (al menos dos tercios).
+        encontradas = [par for par in encontradas if par[0] * 3 >= mejor * 2]
+    encontradas.sort(key=lambda par: (-par[0], par[1].nombre))
+    encontradas = encontradas[:MAXIMO_DE_SITUACIONES]
 
-    resultados.sort(key=lambda par: (-par[0], par[1].titulo))
-    logger.info("Búsqueda realizada: %s resultados", len(resultados))
+    logger.info("Búsqueda realizada: %s situaciones", len(encontradas))
     return [
         {
-            "id": estrategia.id,
-            "titulo": estrategia.titulo,
-            "principio": estrategia.principio,
-            "necesita_recursos": estrategia.necesita_recursos,
+            "id": barrera.id,
+            "nombre": barrera.nombre,
+            "descripcion": barrera.descripcion,
+            "estrategias": [
+                {
+                    "id": e.id,
+                    "titulo": e.titulo,
+                    "principio": e.principio,
+                    "necesita_recursos": e.necesita_recursos,
+                }
+                for e in publicadas
+            ],
         }
-        for _, estrategia in resultados
+        for _, barrera, publicadas in encontradas
     ]
 
 

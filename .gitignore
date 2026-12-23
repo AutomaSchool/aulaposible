@@ -16,3 +16,6 @@ __pycache__/
 *.log
 .venv/
 barreras.csv
+
+estrategias.csv
+frases-de-aula.csv
